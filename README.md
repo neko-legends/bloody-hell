@@ -30,6 +30,7 @@ At 1080p, you give up the entire web for 9% more frames. Your monitor shows 144 
 - Embers, 3,000 of them, each with a short and meaningless life
 - Bloom, because it's the law
 - No sky. You don't get a sky.
+- Music: 20 seconds of lava, drums and a choir of the damned, [also made of code](music/lava.py)
 
 No models and no textures either. The cave grows from noise, then 40 rays leave every vertex looking for lava to
 be lit by. Both versions load the same shaders and generate the same mesh, bit for bit. There is only one Hell.
