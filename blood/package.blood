@@ -1,0 +1,5 @@
+Package {
+    name: "bloody_hell"
+    entry: "hell.main"
+    ffi: Ffi { symbols: ["SDL_*", "gl*"], linux: Link { libs: ["SDL2", "GLESv2"] } }
+}

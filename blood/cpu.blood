@@ -1,0 +1,24 @@
+/// The CPU half of the benchmark: build the world, push 200,000 embers around.
+namespace hell.cpu
+
+fn ms(from: u64) -> f64 { (std.perf.now_ns() - from).to_f64() / 1000000.0 }
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let world: Vec<str> = []
+    let last = hell.build()
+    for _ in 0..5u64 {
+        let t = std.perf.now_ns()
+        last = hell.build()
+        world.push("${ms(t)}")
+    }
+    let e = Vec.filled<f32>(800000, 0.0)
+    let steps: Vec<f64> = []
+    for i in 0..60i64 {
+        let t = std.perf.now_ns()
+        hell.embers(mut e, 1.0 / 60.0, i.to_f64() / 60.0, i.to_f64() / 10.0, i)
+        steps.push(ms(t))
+    }
+    steps.sort_by { a, b => if a < b { .Less } else { .Greater } }
+    let mesh = hell.digest_u32(hell.digest_f32(0x811c9dc5, last.verts), last.index)
+    std.sys.Stdio.write_out("{\"lang\":\"blood\",\"world\":[${std.text.join(world, ",")}],\"embers200k\":${steps[30]},\"verts\":${last.verts.len() / 7},\"tris\":${last.index.len() / 3},\"mesh\":${mesh},\"emberSum\":${hell.digest_f32(0x811c9dc5, e)}}\n")?
+}

@@ -1,0 +1,277 @@
+// Hell, generated. Every line here has a twin in web/hell.js; the meshes match bit for bit.
+namespace hell
+
+pub const NX: i64 = 160
+pub const NY: i64 = 80
+pub const NZ: i64 = 256
+pub const S: f64 = 0.5
+pub const LEN: f64 = 128.0
+const W: i64 = 161
+const H: i64 = 81
+const D: i64 = 258
+const RAYS: u64 = 40
+const LAYER: i64 = 13041 // W * H
+
+@derive(Copy) pub struct V2 { x: f64, z: f64 }
+@derive(Copy) pub struct V3 { x: f64, y: f64, z: f64 }
+pub struct World { verts: Vec<f32>, index: Vec<u32>, slice: Vec<u32>, falls: [V2; 3] }
+
+@overflow(wrap) @inline
+pub fn hash(i: i64, j: i64, k: i64) -> f64 {
+    let h: u32 = i.to_u32() * 374761393 + j.to_u32() * 668265263 + k.to_u32() * 1274126177
+    h = (h ^ (h >> 13)) * 1274126177
+    (h ^ (h >> 16)).to_f64() / 4294967296.0
+}
+@inline fn mix(a: f64, b: f64, t: f64) -> f64 { a + (b - a) * t }
+@inline fn ease(t: f64) -> f64 { t * t * (3.0 - 2.0 * t) }
+@inline fn floor_i(x: f64) -> i64 { std.f64.floor(x).to_i64() }
+
+/// Value noise that wraps every `p` cells along z.
+@inline
+pub fn noise(x: f64, y: f64, z: f64, p: i64) -> f64 {
+    let i = floor_i(x)
+    let j = floor_i(y)
+    let k = floor_i(z)
+    let u = ease(x - i.to_f64())
+    let v = ease(y - j.to_f64())
+    let w = ease(z - k.to_f64())
+    let k0 = ((k % p) + p) % p
+    let k1 = (k0 + 1) % p
+    mix(
+        mix(mix(hash(i, j, k0), hash(i + 1, j, k0), u), mix(hash(i, j + 1, k0), hash(i + 1, j + 1, k0), u), v),
+        mix(mix(hash(i, j, k1), hash(i + 1, j, k1), u), mix(hash(i, j + 1, k1), hash(i + 1, j + 1, k1), u), v), w)
+}
+@inline fn ridge(x: f64, y: f64, z: f64, p: i64) -> f64 { 1.0 - (2.0 * noise(x, y, z, p) - 1.0).abs() }
+pub fn river(z: f64) -> f64 { (noise(0.5, 7.5, z / 32.0, 4) - 0.5) * 26.0 }
+pub fn flight(z: f64) -> f64 { 4.6 + noise(3.5, 1.5, z / 16.0, 8) * 4.5 }
+
+/// The tallest faceted spike over (x, z): one per 5 m lattice cell.
+fn spikes(x: f64, z: f64, seed: i64) -> f64 {
+    let ci = floor_i(x / 5.0)
+    let ck = floor_i(z / 5.12)
+    let top: f64 = 0.0
+    for a in 0..3i64 {
+        for b in 0..3i64 {
+            let i = ci + a - 1
+            let kk = ck + b - 1
+            let k = ((kk % 25) + 25) % 25
+            let dx = (x - (i.to_f64() + hash(i, seed, k)) * 5.0).abs()
+            let dz = (z - (kk.to_f64() + hash(i, seed + 1, k)) * 5.12).abs()
+            let r = 1.2 + 2.6 * hash(i, seed + 2, k)
+            let big = hash(i, seed + 3, k)
+            let t = 1.0 - max(max(dx, dz), 0.72 * (dx + dz)) / r
+            if t > 0.0 { top = max(top, t * (5.0 + 24.0 * big * big * big)) }
+        }
+    }
+    top
+}
+@inline fn max(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+@inline fn min(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+@inline fn at(i: i64, j: i64, k: i64) -> u64 { (i + W * (j + H * k)).to_u64() }
+@inline fn index_at(p: V3) -> u64 {
+    at(floor_i(p.x / S + 80.5), floor_i((p.y + 3.0) / S + 0.5), (floor_i(p.z / S + 0.5) + NZ) % NZ)
+}
+
+pub fn lavafalls() -> [V2; 3] {
+    [V2 { x: river(22.0) + 3.5, z: 22.0 }, V2 { x: river(63.0) - 4.0, z: 63.0 }, V2 { x: river(101.0) + 2.5, z: 101.0 }]
+}
+
+fn density(falls: [V2; 3]) -> Vec<f32> {
+    let rock = Vec.filled<f32>((LAYER * D).to_u64(), 0.0)
+    for k in 0..D {
+        for i in 0..W {
+            let x = (i - 80).to_f64() * S
+            let z = (k % NZ).to_f64() * S
+            let rx = river(z)
+            let fy = flight(z)
+            let away = max(0.0, (x - rx).abs() - 7.0 - 9.0 * noise(9.5, 2.5, z / 16.0, 8))
+            let crag = ridge(x / 9.0, 4.5, z / 8.0, 16)
+            let ground = -2.6 + away * away * 0.09 + crag * 3.0 * min(1.0, away / 3.0) + spikes(x, z, 11)
+            let roof = 27.0 - away * away * 0.06 - crag * 7.0 - spikes(x + 2.5, z, 31) * 1.25
+            let fall: f64 = 99.0
+            for f in falls { fall = min(fall, ((x - f.x) * (x - f.x) + (z - f.z) * (z - f.z)).sqrt() - 1.7) }
+            for j in 0..H {
+                let y = j.to_f64() * S - 3.0
+                let cx = x - rx
+                let cy = y - fy
+                let d = min(max(ground - y, y - roof), (cx * cx + cy * cy * 0.6).sqrt() - 5.2)
+                if d > -5.0 && d < 5.0 {
+                    d += (ridge(x / 4.0, y / 9.0, z / 4.0, 32) - 0.55) * 5.5 + (ridge(x / 1.6, y / 3.5, z / 1.6, 80) - 0.5) * 2.6
+                }
+                if y > 0.0 { d = min(d, fall) }
+                rock[at(i, j, k)] = if i == 0 || i == NX || j == 0 || j == NY { 9.0f32 } else { d.to_f32() }
+            }
+        }
+    }
+    rock
+}
+
+fn quad(mut index: Vec<u32>, a: i32, b: i32, c: i32, d: i32, flip: bool) {
+    let q = if flip { [a, c, b, b, c, d] } else { [a, b, c, b, d, c] }
+    for v in q { index.push(v.to_u32()) }
+}
+
+/// Surface nets: one vertex per cell the surface crosses, one quad per crossed edge.
+fn surface(rock: [f32], mut pos: Vec<V3>, mut index: Vec<u32>, mut slice: Vec<u32>) {
+    let cell = Vec.filled<i32>((LAYER * D).to_u64(), -1)
+    let corner: [f64; 8] = [0.0; 8]
+    let w = W.to_u64()
+    let l = LAYER.to_u64()
+    slice.push(0)
+    for k in 0..=NZ {
+        for j in 0..NY {
+            for i in 0..NX {
+                let o = at(i, j, k)
+                let mask: u64 = 0
+                for c in 0..8u64 {
+                    let r = rock[o + (c & 1) + w * ((c >> 1) & 1) + l * (c >> 2)]
+                    corner[c] = r.to_f64()
+                    if r > 0.0 { mask |= 1u64 << c }
+                }
+                if mask == 0 || mask == 255 { continue }
+                let p = V3 { x: 0.0, y: 0.0, z: 0.0 }
+                let n: f64 = 0.0
+                for c in 0..8u64 {
+                    for a in 0..3u64 {
+                        let b = 1u64 << a
+                        if (c & b) != 0 || ((mask >> c) & 1) == ((mask >> (c | b)) & 1) { continue }
+                        let t = corner[c] / (corner[c] - corner[c | b])
+                        p.x += (c & 1).to_f64() + (if a == 0 { t } else { 0.0 })
+                        p.y += ((c >> 1) & 1).to_f64() + (if a == 1 { t } else { 0.0 })
+                        p.z += (c >> 2).to_f64() + (if a == 2 { t } else { 0.0 })
+                        n += 1.0
+                    }
+                }
+                cell[o] = pos.len().to_i32()
+                pos.push(V3 {
+                    x: (i.to_f64() + p.x / n - 80.0) * S,
+                    y: (j.to_f64() + p.y / n) * S - 3.0,
+                    z: (k.to_f64() + p.z / n) * S,
+                })
+            }
+        }
+        if k > 0 {
+            for j in 1..NY {
+                for i in 1..NX {
+                    let o = at(i, j, k)
+                    let solid = rock[o] > 0.0
+                    if solid != (rock[o + 1] > 0.0) { quad(mut index, cell[o - w - l], cell[o - l], cell[o - w], cell[o], !solid) }
+                    if solid != (rock[o + w] > 0.0) { quad(mut index, cell[o - 1 - l], cell[o - l], cell[o - 1], cell[o], solid) }
+                    if solid != (rock[o + l] > 0.0) { quad(mut index, cell[o - 1 - w], cell[o - w], cell[o - 1], cell[o], !solid) }
+                }
+            }
+        }
+        slice.push(index.len().to_u32())
+    }
+}
+
+fn ray_dirs() -> Vec<V3> {
+    let dirs: Vec<V3> = []
+    let n: i64 = 0
+    while dirs.len() < RAYS {
+        let x = hash(n, 1, 5) * 2.0 - 1.0
+        let y = hash(n, 2, 5) * 2.0 - 1.0
+        let z = hash(n, 3, 5) * 2.0 - 1.0
+        let l = x * x + y * y + z * z
+        if l > 0.05 && l < 1.0 { dirs.push(V3 { x: x / l.sqrt(), y: y / l.sqrt(), z: z / l.sqrt() }) }
+        n += 1
+    }
+    dirs
+}
+
+/// Walk one ray. Returns (lava light, open space) it found.
+fn cast(rock: [f32], falls: [V2; 3], from: V3, d: V3) -> V2 {
+    let t: f64 = 0.8
+    for step in 0..22u64 {
+        let p = V3 { x: from.x + d.x * t, y: from.y + d.y * t, z: from.z + d.z * t }
+        if p.y < 0.0 { return V2 { x: 9.0 / (9.0 + t), z: 0.0 } }
+        if p.x < -39.0 || p.x > 39.0 || p.y > 36.0 || rock[index_at(p)] > 0.0 { break }
+        for f in falls {
+            if (p.x - f.x) * (p.x - f.x) + (p.z - f.z) * (p.z - f.z) < 2.0 { return V2 { x: 14.0 / (9.0 + t), z: 0.0 } }
+        }
+        if step == 21 { return V2 { x: 0.0, z: 1.0 } }
+        t += 0.45 + t * 0.09
+    }
+    V2 { x: 0.0, z: 0.0 }
+}
+
+pub fn build() -> World {
+    let falls = lavafalls()
+    let rock = density(falls)
+    let pos: Vec<V3> = []
+    let index: Vec<u32> = []
+    let slice: Vec<u32> = []
+    surface(rock, mut pos, mut index, mut slice)
+    // Bake: walk rays out of every vertex. Rays that reach the lava bring back its light and direction.
+    let dirs = ray_dirs()
+    let verts = Vec.with_capacity<f32>(pos.len() * 7)
+    let r: [f32] = rock
+    for p in pos {
+        let o = at(floor_i(p.x / S + 80.0), floor_i((p.y + 3.0) / S), floor_i(p.z / S))
+        let nx = r[o].to_f64() - r[o + 1].to_f64()
+        let ny = r[o].to_f64() - r[o + W.to_u64()].to_f64()
+        let nz = r[o].to_f64() - r[o + LAYER.to_u64()].to_f64()
+        let l = (nx * nx + ny * ny + nz * nz).sqrt() + 0.000001
+        nx /= l
+        ny /= l
+        nz /= l
+        let from = V3 { x: p.x + nx * 0.3, y: p.y + ny * 0.3, z: p.z + nz * 0.3 }
+        let g = V3 { x: 0.0, y: 0.0, z: 0.0 }
+        let open: f64 = 0.0
+        for d in dirs {
+            let facing = nx * d.x + ny * d.y + nz * d.z
+            if facing <= -0.2 { continue }
+            let hit = cast(r, falls, from, d)
+            g.x += d.x * hit.x
+            g.y += d.y * hit.x
+            g.z += d.z * hit.x
+            open += hit.z
+        }
+        verts.push(p.x.to_f32())
+        verts.push(p.y.to_f32())
+        verts.push(p.z.to_f32())
+        verts.push((g.x * 4.0 / 40.0).to_f32())
+        verts.push((g.y * 4.0 / 40.0).to_f32())
+        verts.push((g.z * 4.0 / 40.0).to_f32())
+        verts.push((open / 40.0).to_f32())
+    }
+    World { verts, index, slice, falls }
+}
+
+/// Embers: x, y, z, life. Drift on noise, die, and rise again from the lava near the camera.
+pub fn embers(mut e: [f32], dt: f64, t: f64, cam_z: f64, seed: i64) {
+    let n: u64 = 0
+    while n + 3 < e.len() {
+        let life = (e[n + 3].to_f64() - dt).to_f32()
+        e[n + 3] = life
+        if life.to_f64() <= 0.0 {
+            let i = n.to_i64()
+            let z = cam_z + hash(i, seed, 1) * 70.0
+            e[n] = (river(z) + (hash(i, seed, 2) - 0.5) * 24.0).to_f32()
+            e[n + 1] = 0.0
+            e[n + 2] = z.to_f32()
+            e[n + 3] = (2.0 + hash(i, seed, 3) * 6.0).to_f32()
+        }
+        let x = e[n].to_f64()
+        let y = e[n + 1].to_f64()
+        let z = e[n + 2].to_f64()
+        e[n] = (x + (noise(x * 0.4, y * 0.3 - t, z * 0.4, 65536) - 0.5) * 5.0 * dt).to_f32()
+        e[n + 1] = (y + (0.4 + 3.2 * noise(x * 0.3 + 40.0, y * 0.2 - t, z * 0.3, 65536)) * dt).to_f32()
+        e[n + 2] = (z + (noise(x * 0.4, y * 0.3 - t, z * 0.4 + 90.0, 65536) - 0.5) * 5.0 * dt).to_f32()
+        n += 4
+    }
+}
+
+/// FNV-1a over 32-bit words, chained.
+@overflow(wrap)
+pub fn digest_f32(h0: u32, a: [f32]) -> u32 {
+    let h = h0
+    for w in a { h = (h ^ w.to_bits()) * 16777619 }
+    h
+}
+@overflow(wrap)
+pub fn digest_u32(h0: u32, a: [u32]) -> u32 {
+    let h = h0
+    for w in a { h = (h ^ w) * 16777619 }
+    h
+}

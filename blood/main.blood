@@ -1,0 +1,358 @@
+/// Hell, rendered. Same shaders, same passes and same draw calls as web/main.js.
+///   hell                      fly (F fullscreen, Esc quit)
+///   hell shot T W H FILE      write one frame as a PPM
+///   hell film SECONDS W H     raw RGBA frames at 60 fps on stdout, for ffmpeg
+///   hell bench W H FRAMES     flat-out timings as JSON
+namespace hell
+
+const EMBERS: u64 = 3000
+const LEVELS: u64 = 6
+const SPEED: f64 = 6.0
+const VIEW: f64 = 96.0
+const VERTEX: u32 = 0x8B31
+const FRAGMENT: u32 = 0x8B30
+const FLOAT: u32 = 0x1406
+const ARRAY: u32 = 0x8892
+const TEX: u32 = 0x0DE1
+const HALF: u32 = 0x881A // RGBA16F
+const RB: u32 = 0x8D41
+const FB: u32 = 0x8D40
+const COLOR0: u32 = 0x8CE0
+const DEPTH: u32 = 0x0B71
+const CULL: u32 = 0x0B44
+const BLEND: u32 = 0x0BE2
+
+@derive(Copy) struct Program { id: u32, u: i32, tile: i32 }
+@derive(Copy) struct Target { frame: u32, tex: u32, w: i32, h: i32 }
+struct Stage {
+    rock: Program, lava: Program, fall: Program, ember: Program, down: Program, up: Program, last: Program
+    rock_vao: u32, ember_vao: u32, ember_buffer: u32, bare: u32
+    world: World, sparks: Vec<f32>, u: [f32; 32], tick: i64
+    w: i32, h: i32, msaa: u32, color: u32, depth: u32, hdr: Target, levels: Vec<Target>
+    look_x: f64, look_y: f64
+}
+
+fn compile(p: u32, kind: u32, body: str) needs { GL, std.sys.Stdio } {
+    let text = "#version 300 es\n${glsl.COMMON_GLSL}${body}"
+    let s = GL.shader(kind)
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(text) catch { _ => return }
+        GL.source(s, 1, Source { text: c.as_ptr() }, 0)
+        GL.compile(s)
+    }
+    GL.attach(p, s)
+    complain(s, true)
+}
+fn complain(id: u32, is_shader: bool) needs { GL, std.sys.Stdio } {
+    let log = Vec.filled<u8>(2000, 0)
+    let n: i32 = 0
+    if is_shader { GL.shader_log(id, 2000, mut n, mut log) } else { GL.log(id, 2000, mut n, mut log) }
+    if n > 0 { std.sys.Stdio.eprintln(std.text.from_utf8_slice(log[0..n.to_u64()]) ?? "shader error") }
+}
+fn program(vert: str, frag: str) -> Program needs { GL, std.sys.Stdio } {
+    let p = GL.program()
+    compile(p, VERTEX, vert)
+    compile(p, FRAGMENT, frag)
+    GL.attribute(p, 0, c"position")
+    GL.attribute(p, 1, c"light")
+    GL.attribute(p, 2, c"ember")
+    GL.link(p)
+    complain(p, false)
+    GL.use_program(p)
+    GL.uniform1i(GL.uniform(p, c"glow"), 1)
+    Program { id: p, u: GL.uniform(p, c"U"), tile: GL.uniform(p, c"tile") }
+}
+fn target(w: i32, h: i32) -> Target needs { GL } {
+    let t = Target { frame: 0, tex: 0, w, h }
+    GL.gen_texture(1, mut t.tex)
+    GL.texture(TEX, t.tex)
+    GL.storage(TEX, 1, HALF, w, h)
+    GL.parameter(TEX, 0x2801, 0x2601)
+    GL.parameter(TEX, 0x2800, 0x2601)
+    GL.parameter(TEX, 0x2802, 0x812F)
+    GL.parameter(TEX, 0x2803, 0x812F)
+    GL.gen_frame(1, mut t.frame)
+    GL.frame(FB, t.frame)
+    GL.frame_texture(FB, COLOR0, TEX, t.tex, 0)
+    t
+}
+
+fn open_stage() -> Stage needs { GL, std.sys.Stdio } {
+    let world = build()
+    let vao: u32 = 0
+    let bare: u32 = 0
+    let evao: u32 = 0
+    let vb: u32 = 0
+    let ib: u32 = 0
+    let eb: u32 = 0
+    GL.gen_vao(1, mut bare)
+    GL.gen_vao(1, mut vao)
+    GL.vao(vao)
+    GL.gen_buffer(1, mut vb)
+    GL.buffer(ARRAY, vb)
+    GL.data_f32(ARRAY, world.verts.len() * 4, world.verts, 0x88E4)
+    GL.gen_buffer(1, mut ib)
+    GL.buffer(0x8893, ib)
+    GL.data_u32(0x8893, world.index.len() * 4, world.index, 0x88E4)
+    GL.enable_attribute(0)
+    GL.pointer(0, 3, FLOAT, 0, 28, 0)
+    GL.enable_attribute(1)
+    GL.pointer(1, 4, FLOAT, 0, 28, 12)
+    GL.gen_vao(1, mut evao)
+    GL.vao(evao)
+    GL.gen_buffer(1, mut eb)
+    GL.buffer(ARRAY, eb)
+    let sparks = Vec.filled<f32>(EMBERS * 4, 0.0)
+    GL.data_f32(ARRAY, EMBERS * 16, sparks, 0x88E0)
+    GL.enable_attribute(2)
+    GL.pointer(2, 4, FLOAT, 0, 16, 0)
+    let u: [f32; 32] = [0.0; 32]
+    for i in 0..3u64 {
+        u[16 + i * 4] = world.falls[i].x.to_f32()
+        u[17 + i * 4] = world.falls[i].z.to_f32()
+    }
+    u[30] = 1.0
+    Stage {
+        rock: program(glsl.ROCK_VERT, glsl.ROCK_FRAG), lava: program(glsl.LAVA_VERT, glsl.LAVA_FRAG)
+        fall: program(glsl.FALL_VERT, glsl.FALL_FRAG), ember: program(glsl.EMBER_VERT, glsl.EMBER_FRAG)
+        down: program(glsl.POST_VERT, glsl.DOWN_FRAG), up: program(glsl.POST_VERT, glsl.UP_FRAG)
+        last: program(glsl.POST_VERT, glsl.FINAL_FRAG)
+        rock_vao: vao, ember_vao: evao, ember_buffer: eb, bare, world, sparks, u, tick: 0
+        w: 0, h: 0, msaa: 0, color: 0, depth: 0, hdr: Target { frame: 0, tex: 0, w: 0, h: 0 }, levels: []
+        look_x: 0.0, look_y: 0.0
+    }
+}
+
+fn resize(mut s: Stage, w: i32, h: i32) needs { GL } {
+    if s.w == w && s.h == h { return }
+    s.levels.push(s.hdr)
+    for t in s.levels {
+        GL.delete_frame(1, Id { id: t.frame })
+        GL.delete_texture(1, Id { id: t.tex })
+    }
+    GL.delete_frame(1, Id { id: s.msaa })
+    GL.delete_render(1, Id { id: s.color })
+    GL.delete_render(1, Id { id: s.depth })
+    s.levels.clear()
+    s.w = w
+    s.h = h
+    s.hdr = target(w, h)
+    for i in 1..=LEVELS { s.levels.push(target(w >> i.to_i32(), h >> i.to_i32())) }
+    GL.gen_frame(1, mut s.msaa)
+    GL.frame(FB, s.msaa)
+    GL.gen_render(1, mut s.color)
+    GL.render(RB, s.color)
+    GL.render_storage(RB, 4, HALF, w, h)
+    GL.frame_render(FB, COLOR0, RB, s.color)
+    GL.gen_render(1, mut s.depth)
+    GL.render(RB, s.depth)
+    GL.render_storage(RB, 4, 0x81A6, w, h)
+    GL.frame_render(FB, 0x8D00, RB, s.depth)
+}
+
+/// The ride: camera basis at path position z, packed the way shaders/common.glsl wants it.
+fn ride(mut s: Stage, z: f64, t: f64) {
+    let x = river(z)
+    let y = flight(z)
+    let bend = river(z + 9.0) - x
+    let f = unit(V3 { x: river(z + 14.0) - x + s.look_x * 14.0, y: flight(z + 14.0) - y - 1.8 + s.look_y * 14.0, z: 14.0 })
+    let lean = bend * 0.035 // bank into the turn
+    let r = unit(V3 { x: -f.z, y: f.z * lean, z: f.x - f.y * lean })
+    let up = V3 { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x }
+    let zoom: f64 = 1.25
+    let wide = zoom / (s.w.to_f64() / s.h.to_f64())
+    let v = [x, y, z, t, r.x * wide, r.y * wide, r.z * wide, std.f64.floor(z / LEN) * LEN,
+        up.x * zoom, up.y * zoom, up.z * zoom, zoom, f.x, f.y, f.z, s.h.to_f64() * 0.09]
+    for i in 0..16u64 { s.u[i] = v[i].to_f32() }
+}
+fn unit(v: V3) -> V3 {
+    let l = 1.0 / (v.x * v.x + v.y * v.y + v.z * v.z).sqrt()
+    V3 { x: v.x * l, y: v.y * l, z: v.z * l }
+}
+
+fn wear(s: Stage, p: Program) needs { GL } {
+    GL.use_program(p.id)
+    GL.uniform4(p.u, 8, s.u)
+}
+fn pass(tex: u32, frame: u32, w: i32, h: i32) needs { GL } {
+    GL.frame(FB, frame)
+    GL.viewport(0, 0, w, h)
+    GL.texture(TEX, tex)
+    GL.draw(4, 0, 3)
+}
+
+fn frame(mut s: Stage, t: f64, dt: f64) needs { GL } {
+    let z = t * SPEED
+    ride(mut s, z, t)
+    embers(mut s.sparks, dt, t, z, s.tick)
+    s.tick += 1
+    GL.buffer(ARRAY, s.ember_buffer)
+    GL.update(ARRAY, 0, EMBERS * 16, s.sparks)
+
+    GL.frame(FB, s.msaa)
+    GL.viewport(0, 0, s.w, s.h)
+    GL.on(DEPTH)
+    GL.depth_write(1)
+    GL.off(BLEND)
+    GL.clear(0x4100)
+    GL.on(CULL)
+    // Only the slices of the cave ahead of us, front to back.
+    wear(s, s.rock)
+    GL.vao(s.rock_vao)
+    for i in 0..2i64 {
+        let tile = s.u[7].to_f64() + i.to_f64() * LEN
+        let from = min(256.0, max(0.0, std.f64.floor((z - tile - 2.0) / S))).to_u64()
+        let to = max(0.0, min(257.0, std.f64.ceil((z - tile + VIEW) / S))).to_u64()
+        if to <= from { continue }
+        GL.uniform1(s.rock.tile, tile.to_f32())
+        let first = s.world.slice[from]
+        GL.draw_index(4, (s.world.slice[to] - first).to_i32(), 0x1405, first.to_u64() * 4)
+    }
+    GL.off(CULL)
+    GL.vao(s.bare)
+    wear(s, s.fall)
+    GL.draw_instanced(4, 0, 864, 6)
+    wear(s, s.lava)
+    GL.draw(5, 0, 4)
+    GL.on(BLEND)
+    GL.blend(1, 1)
+    GL.depth_write(0)
+    wear(s, s.ember)
+    GL.vao(s.ember_vao)
+    GL.draw(0, 0, EMBERS.to_i32())
+    GL.off(DEPTH)
+    GL.off(BLEND)
+    GL.vao(s.bare)
+    GL.frame(0x8CA8, s.msaa)
+    GL.frame(0x8CA9, s.hdr.frame)
+    GL.blit(0, 0, s.w, s.h, 0, 0, s.w, s.h, 0x4000, 0x2600)
+
+    // Bloom: down six levels, back up, one composite.
+    wear(s, s.down)
+    let from = s.hdr.tex
+    for l in s.levels {
+        pass(from, l.frame, l.w, l.h)
+        from = l.tex
+    }
+    GL.on(BLEND)
+    wear(s, s.up)
+    for i in 1..LEVELS {
+        let to = s.levels[LEVELS - 1 - i]
+        pass(s.levels[LEVELS - i].tex, to.frame, to.w, to.h)
+    }
+    GL.off(BLEND)
+    wear(s, s.last)
+    GL.unit(0x84C1)
+    GL.texture(TEX, s.levels[0].tex)
+    GL.unit(0x84C0)
+    pass(s.hdr.tex, 0, s.w, s.h)
+}
+
+fn seconds(from: u64) -> f64 { (std.perf.now_ns() - from).to_f64() / 1000000000.0 }
+fn num(args: Vec<str>, i: u64, or: u64) -> u64 { if i < args.len() { std.num.parse_u64(args[i]) ?? or } else { or } }
+
+fn bench(mut s: Stage, window: u64, n: u64) -> str needs { GL, SDL } {
+    let step: f64 = 1.0 / 60.0
+    for i in 0..200u64 { frame(mut s, i.to_f64() * step, step) }
+    GL.finish()
+    let a = std.perf.now_ns()
+    for i in 0..n { frame(mut s, i.to_f64() * step, step) }
+    let issued = seconds(a)
+    GL.finish()
+    let raw = seconds(a)
+    let b = std.perf.now_ns()
+    for i in 0..n {
+        frame(mut s, i.to_f64() * step, step)
+        SDL.swap(window)
+    }
+    GL.finish()
+    let shown = seconds(b)
+    let count = n.to_f64()
+    "{\"lang\":\"blood\",\"w\":${s.w},\"h\":${s.h},\"raw\":${count / raw},\"loop\":${count / shown},\"cpuMs\":${issued * 1000.0 / count},\"glError\":${GL.error()}}\n"
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    provide { GL, SDL } { run()? }
+}
+
+fn run() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, GL, SDL } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let mode = if args.len() > 0 { args[0].clone() } else { "fly" }
+    let k: u64 = if mode == "shot" || mode == "film" { 2 } else { 1 }
+    let w = num(args, k, 1280).to_i32()
+    let h = num(args, k + 1, 720).to_i32()
+    if SDL.init(0x20) != 0 { return 1 }
+    let _ = SDL.set(21, 4) // OpenGL ES
+    let _ = SDL.set(17, 3)
+    let _ = SDL.set(18, 0)
+    let window = SDL.window(c"bloody hell", 0x2FFF0000, 0x2FFF0000, w, h, 0x2022)
+    if window == 0 || SDL.context(window) == 0 { return 1 }
+    let _ = SDL.interval(0)
+    let s = open_stage()
+    if mode == "bench" {
+        resize(mut s, w, h)
+        std.sys.Stdio.write_out(bench(mut s, window, num(args, 3, 2000)))?
+        return 0
+    }
+    if mode == "shot" {
+        resize(mut s, w, h)
+        let t = num(args, 1, 2).to_f64()
+        for i in 0..=200u64 { frame(mut s, t - (200 - i).to_f64() / 60.0, 1.0 / 60.0) }
+        let px = Vec.filled<u8>((w * h * 4).to_u64(), 0)
+        GL.read(0, 0, w, h, 0x1908, 0x1401, mut px)
+        let head = std.bytes.of_str("P7\nWIDTH ${w}\nHEIGHT ${h}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n")
+        head.append_copy(px)
+        std.sys.Fs.write(args[4], head)?
+        return 0
+    }
+    if mode == "film" {
+        resize(mut s, w, h)
+        let px = Vec.filled<u8>((w * h * 4).to_u64(), 0)
+        for i in 0..num(args, 1, 10) * 60 + 200 {
+            frame(mut s, i.to_f64() / 60.0, 1.0 / 60.0)
+            if i < 200 { continue }
+            GL.read(0, 0, w, h, 0x1908, 0x1401, mut px)
+            std.sys.Stdio.write_out(px)?
+        }
+        return 0
+    }
+    let event = Vec.filled<u32>(32, 0)
+    let start = std.perf.now_ns()
+    let last: f64 = 0.0
+    let since: f64 = 0.0
+    let count: u64 = 0
+    let full = false
+    loop {
+        while SDL.poll(mut event) != 0 {
+            let kind = event[0]
+            if kind == 0x100 || (kind == 0x300 && event[4] == 41) { return 0 }
+            if kind == 0x300 && event[4] == 9 {
+                full = !full
+                let _ = SDL.fullscreen(window, if full { 0x1001 } else { 0 })
+            }
+        }
+        let ww: i32 = 0
+        let hh: i32 = 0
+        SDL.size(window, mut ww, mut hh)
+        if ww < 64 || hh < 64 { continue }
+        resize(mut s, ww, hh)
+        let mx: i32 = 0
+        let my: i32 = 0
+        let _ = SDL.mouse(mut mx, mut my)
+        s.look_x = (0.5 - mx.to_f64() / ww.to_f64()) * 1.2
+        s.look_y = (0.5 - my.to_f64() / hh.to_f64()) * 0.8
+        let now = seconds(start)
+        frame(mut s, now, min(0.05, now - last))
+        last = now
+        SDL.swap(window)
+        count += 1
+        if now - since > 0.5 {
+            let text = "bloody hell · blood · ${(count.to_f64() / (now - since)).to_u64()} fps"
+            provide { std.mem.Arena } {
+                if (try std.ffi.CStr.from_str(text)).ok() is .Some(c) { SDL.title(window, c) }
+            }
+            since = now
+            count = 0
+        }
+    }
+}

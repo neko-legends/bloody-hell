@@ -1,0 +1,75 @@
+/// The 60-odd C functions hell needs: SDL2 for the window, OpenGL ES 3 for the fire.
+namespace hell
+
+@repr(C) @derive(Copy) pub struct Source { text: u64 } // a C string address: glShaderSource wants a char**
+
+pub extern service SDL {
+    fn init(flags: u32) -> i32 = "SDL_Init";
+    fn set(attr: i32, value: i32) -> i32 = "SDL_GL_SetAttribute";
+    fn window(title: std.ffi.CStr, x: i32, y: i32, w: i32, h: i32, flags: u32) -> u64 = "SDL_CreateWindow";
+    fn context(window: u64) -> u64 = "SDL_GL_CreateContext";
+    fn interval(n: i32) -> i32 = "SDL_GL_SetSwapInterval";
+    fn swap(window: u64) = "SDL_GL_SwapWindow";
+    fn size(window: u64, mut w: i32, mut h: i32) = "SDL_GL_GetDrawableSize";
+    fn title(window: u64, text: std.ffi.CStr) = "SDL_SetWindowTitle";
+    fn mouse(mut x: i32, mut y: i32) -> u32 = "SDL_GetMouseState";
+    fn poll(@ptr mut event: [u32]) -> i32 = "SDL_PollEvent";
+    fn fullscreen(window: u64, flags: u32) -> i32 = "SDL_SetWindowFullscreen";
+    fn quit() = "SDL_Quit";
+}
+
+pub extern service GL {
+    fn shader(kind: u32) -> u32 = "glCreateShader";
+    fn source(s: u32, n: i32, text: Source, len: u64) = "glShaderSource";
+    fn compile(s: u32) = "glCompileShader";
+    fn log(p: u32, cap: i32, mut len: i32, @ptr mut text: [u8]) = "glGetProgramInfoLog";
+    fn shader_log(s: u32, cap: i32, mut len: i32, @ptr mut text: [u8]) = "glGetShaderInfoLog";
+    fn program() -> u32 = "glCreateProgram";
+    fn attach(p: u32, s: u32) = "glAttachShader";
+    fn attribute(p: u32, i: u32, name: std.ffi.CStr) = "glBindAttribLocation";
+    fn link(p: u32) = "glLinkProgram";
+    fn use_program(p: u32) = "glUseProgram";
+    fn uniform(p: u32, name: std.ffi.CStr) -> i32 = "glGetUniformLocation";
+    fn uniform4(at: i32, n: i32, @ptr v: [f32]) = "glUniform4fv";
+    fn uniform1(at: i32, v: f32) = "glUniform1f";
+    fn uniform1i(at: i32, v: i32) = "glUniform1i";
+    fn gen_vao(n: i32, mut id: u32) = "glGenVertexArrays";
+    fn vao(id: u32) = "glBindVertexArray";
+    fn gen_buffer(n: i32, mut id: u32) = "glGenBuffers";
+    fn buffer(kind: u32, id: u32) = "glBindBuffer";
+    fn data_f32(kind: u32, bytes: u64, @ptr v: [f32], usage: u32) = "glBufferData";
+    fn data_u32(kind: u32, bytes: u64, @ptr v: [u32], usage: u32) = "glBufferData";
+    fn update(kind: u32, offset: u64, bytes: u64, @ptr v: [f32]) = "glBufferSubData";
+    fn enable_attribute(i: u32) = "glEnableVertexAttribArray";
+    fn pointer(i: u32, n: i32, kind: u32, norm: u8, stride: i32, offset: u64) = "glVertexAttribPointer";
+    fn gen_texture(n: i32, mut id: u32) = "glGenTextures";
+    fn delete_texture(n: i32, id: Id) = "glDeleteTextures";
+    fn texture(kind: u32, id: u32) = "glBindTexture";
+    fn unit(u: u32) = "glActiveTexture";
+    fn storage(kind: u32, levels: i32, format: u32, w: i32, h: i32) = "glTexStorage2D";
+    fn parameter(kind: u32, name: u32, v: i32) = "glTexParameteri";
+    fn gen_render(n: i32, mut id: u32) = "glGenRenderbuffers";
+    fn delete_render(n: i32, id: Id) = "glDeleteRenderbuffers";
+    fn render(kind: u32, id: u32) = "glBindRenderbuffer";
+    fn render_storage(kind: u32, samples: i32, format: u32, w: i32, h: i32) = "glRenderbufferStorageMultisample";
+    fn gen_frame(n: i32, mut id: u32) = "glGenFramebuffers";
+    fn delete_frame(n: i32, id: Id) = "glDeleteFramebuffers";
+    fn frame(kind: u32, id: u32) = "glBindFramebuffer";
+    fn frame_texture(kind: u32, at: u32, tex: u32, id: u32, level: i32) = "glFramebufferTexture2D";
+    fn frame_render(kind: u32, at: u32, rb: u32, id: u32) = "glFramebufferRenderbuffer";
+    fn blit(x0: i32, y0: i32, x1: i32, y1: i32, u0: i32, v0: i32, u1: i32, v1: i32, mask: u32, filter: u32) = "glBlitFramebuffer";
+    fn viewport(x: i32, y: i32, w: i32, h: i32) = "glViewport";
+    fn clear(mask: u32) = "glClear";
+    fn on(what: u32) = "glEnable";
+    fn off(what: u32) = "glDisable";
+    fn depth_write(on: u8) = "glDepthMask";
+    fn blend(src: u32, dst: u32) = "glBlendFunc";
+    fn draw(mode: u32, from: i32, n: i32) = "glDrawArrays";
+    fn draw_instanced(mode: u32, from: i32, n: i32, count: i32) = "glDrawArraysInstanced";
+    fn draw_index(mode: u32, n: i32, kind: u32, offset: u64) = "glDrawElements";
+    fn read(x: i32, y: i32, w: i32, h: i32, format: u32, kind: u32, @ptr mut out: [u8]) = "glReadPixels";
+    fn finish() = "glFinish";
+    fn name(what: u32) -> std.ffi.CStr = "glGetString";
+    fn error() -> u32 = "glGetError";
+}
+@repr(C) @derive(Copy) pub struct Id { id: u32 }

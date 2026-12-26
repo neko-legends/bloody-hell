@@ -1,0 +1,400 @@
+{
+ "date": "2026-12-26T22:58:09.776Z",
+ "cpu": "AMD Ryzen 9 5900XT 16-Core Processor",
+ "node": "v26.15.1",
+ "chromium": "Chromium 159.0.8154.112 Omarchy",
+ "table": {
+  "160x90 fps, renderer only": {
+   "three.js": 3178.3,
+   "Blood": 6701.59,
+   "Blood is": "2.11x"
+  },
+  "160x90 fps, real frame loop": {
+   "three.js": 2817.17,
+   "Blood": 6729,
+   "Blood is": "2.39x"
+  },
+  "160x90 CPU ms per frame": {
+   "three.js": 0.31,
+   "Blood": 0.15,
+   "Blood is": "2.11x"
+  },
+  "1920x1080 fps, renderer only": {
+   "three.js": 2038.87,
+   "Blood": 2279.86,
+   "Blood is": "1.12x"
+  },
+  "1920x1080 fps, real frame loop": {
+   "three.js": 2310.54,
+   "Blood": 2515.49,
+   "Blood is": "1.09x"
+  },
+  "3840x2160 fps, renderer only": {
+   "three.js": 531.07,
+   "Blood": 637.77,
+   "Blood is": "1.20x"
+  },
+  "3840x2160 fps, real frame loop": {
+   "three.js": 534.76,
+   "Blood": 645.08,
+   "Blood is": "1.21x"
+  },
+  "build the world, ms": {
+   "three.js": 878,
+   "Blood": 402.65,
+   "Blood is": "2.18x"
+  },
+  "200k embers, ms per step": {
+   "three.js": 18.15,
+   "Blood": 8.89,
+   "Blood is": "2.04x"
+  },
+  "shipped size, KB": {
+   "three.js": 552.77,
+   "Blood": 354.46,
+   "Blood is": "1.56x"
+  }
+ },
+ "identical": true,
+ "runs": [
+  {
+   "round": 0,
+   "w": 160,
+   "h": 90,
+   "raw": 3190.131858813826,
+   "loop": 2817.165931057572,
+   "cpuMs": 0.3130666666676601,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 863.931871
+   },
+   "lang": "js"
+  },
+  {
+   "round": 0,
+   "lang": "blood",
+   "w": 160,
+   "h": 90,
+   "raw": 6701.590696045818,
+   "loop": 6738.30886061538,
+   "cpuMs": 0.148840296,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 584.494591
+   }
+  },
+  {
+   "round": 0,
+   "w": 1920,
+   "h": 1080,
+   "raw": 2038.874541244969,
+   "loop": 2314.4576454463745,
+   "cpuMs": 0.32466666666666666,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 1570.02794
+   },
+   "lang": "js"
+  },
+  {
+   "round": 0,
+   "lang": "blood",
+   "w": 1920,
+   "h": 1080,
+   "raw": 2291.445213763058,
+   "loop": 2521.4172755392106,
+   "cpuMs": 0.34454785800000004,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 1345.69754
+   }
+  },
+  {
+   "round": 0,
+   "w": 3840,
+   "h": 2160,
+   "raw": 532.4813631522896,
+   "loop": 535.5039091768277,
+   "cpuMs": 0.3346000000238419,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 2403.54591
+   },
+   "lang": "js"
+  },
+  {
+   "round": 0,
+   "lang": "blood",
+   "w": 3840,
+   "h": 2160,
+   "raw": 637.7704012091015,
+   "loop": 646.2961479976609,
+   "cpuMs": 0.480374134,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 1946.820173
+   }
+  },
+  {
+   "round": 1,
+   "lang": "blood",
+   "w": 160,
+   "h": 90,
+   "raw": 6749.626961617086,
+   "loop": 6729.00305941526,
+   "cpuMs": 0.14777657733333333,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 594.349539
+   }
+  },
+  {
+   "round": 1,
+   "w": 160,
+   "h": 90,
+   "raw": 3164.890811296863,
+   "loop": 2859.5939376364818,
+   "cpuMs": 0.31553333333134653,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 862.764749
+   },
+   "lang": "js"
+  },
+  {
+   "round": 1,
+   "lang": "blood",
+   "w": 1920,
+   "h": 1080,
+   "raw": 2139.6369006795203,
+   "loop": 2515.4880738874112,
+   "cpuMs": 0.3786847133333333,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 1310.312369
+   }
+  },
+  {
+   "round": 1,
+   "w": 1920,
+   "h": 1080,
+   "raw": 2036.9364476075662,
+   "loop": 2310.536044351685,
+   "cpuMs": 0.3303999999960264,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 1570.332649
+   },
+   "lang": "js"
+  },
+  {
+   "round": 1,
+   "lang": "blood",
+   "w": 3840,
+   "h": 2160,
+   "raw": 643.4709933179231,
+   "loop": 645.0818853204981,
+   "cpuMs": 0.457851148,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 1852.996148
+   }
+  },
+  {
+   "round": 1,
+   "w": 3840,
+   "h": 2160,
+   "raw": 530.1664722672674,
+   "loop": 534.75935828877,
+   "cpuMs": 0.3342000000178814,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 2462.734174
+   },
+   "lang": "js"
+  },
+  {
+   "round": 2,
+   "w": 160,
+   "h": 90,
+   "raw": 3178.3027862920394,
+   "loop": 2791.9962773382967,
+   "cpuMs": 0.3142000000029802,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 865.819881
+   },
+   "lang": "js"
+  },
+  {
+   "round": 2,
+   "lang": "blood",
+   "w": 160,
+   "h": 90,
+   "raw": 6652.557331739085,
+   "loop": 6711.24295114238,
+   "cpuMs": 0.149938418,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 586.627631
+   }
+  },
+  {
+   "round": 2,
+   "w": 1920,
+   "h": 1080,
+   "raw": 2048.3408438830834,
+   "loop": 2302.025782709824,
+   "cpuMs": 0.32486666667461395,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 1566.313792
+   },
+   "lang": "js"
+  },
+  {
+   "round": 2,
+   "lang": "blood",
+   "w": 1920,
+   "h": 1080,
+   "raw": 2279.862769952984,
+   "loop": 2503.8542370773084,
+   "cpuMs": 0.34645115666666665,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 1353.269042
+   }
+  },
+  {
+   "round": 2,
+   "w": 3840,
+   "h": 2160,
+   "raw": 531.0674455655868,
+   "loop": 534.2451116538259,
+   "cpuMs": 0.33280000001192095,
+   "glError": 0,
+   "gpu": "ANGLE (AMD, AMD Radeon AI PRO R9700 (radeonsi gfx1201 ACO), OpenGL ES 3.2)",
+   "cards": {
+    "0000:0c:00.0": 2462.240189
+   },
+   "lang": "js"
+  },
+  {
+   "round": 2,
+   "lang": "blood",
+   "w": 3840,
+   "h": 2160,
+   "raw": 637.3864918392686,
+   "loop": 642.3905925567055,
+   "cpuMs": 0.472672452,
+   "glError": 0,
+   "cards": {
+    "0000:0c:00.0": 1946.819338
+   }
+  }
+ ],
+ "cpuRuns": {
+  "js": [
+   {
+    "lang": "js",
+    "world": [
+     853,
+     865,
+     841,
+     1111,
+     952
+    ],
+    "embers200k": 18.15,
+    "verts": 218316,
+    "tris": 435594,
+    "mesh": "dd6d89a2",
+    "emberSum": "3a751d9a"
+   },
+   {
+    "lang": "js",
+    "world": [
+     847,
+     1081,
+     1135,
+     1133,
+     837
+    ],
+    "embers200k": 17.92,
+    "verts": 218316,
+    "tris": 435594,
+    "mesh": "dd6d89a2",
+    "emberSum": "3a751d9a"
+   },
+   {
+    "lang": "js",
+    "world": [
+     847,
+     878,
+     869,
+     1143,
+     941
+    ],
+    "embers200k": 18.15,
+    "verts": 218316,
+    "tris": 435594,
+    "mesh": "dd6d89a2",
+    "emberSum": "3a751d9a"
+   }
+  ],
+  "blood": [
+   {
+    "lang": "blood",
+    "world": [
+     410.890089,
+     403.970233,
+     403.395428,
+     402.440981,
+     401.751656
+    ],
+    "embers200k": 8.88858,
+    "verts": 218316,
+    "tris": 435594,
+    "mesh": "dd6d89a2",
+    "emberSum": "3a751d9a"
+   },
+   {
+    "lang": "blood",
+    "world": [
+     405.401021,
+     401.118387,
+     400.367661,
+     400.086162,
+     401.76777
+    ],
+    "embers200k": 8.924061,
+    "verts": 218316,
+    "tris": 435594,
+    "mesh": "dd6d89a2",
+    "emberSum": "3a751d9a"
+   },
+   {
+    "lang": "blood",
+    "world": [
+     402.650702,
+     402.699152,
+     403.525633,
+     403.039774,
+     398.738741
+    ],
+    "embers200k": 8.883801,
+    "verts": 218316,
+    "tris": 435594,
+    "mesh": "dd6d89a2",
+    "emberSum": "3a751d9a"
+   }
+  ]
+ }
+}
