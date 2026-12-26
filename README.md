@@ -1,44 +1,72 @@
-# bloody hell
+![A cave of jagged rock, glowing cracks and rivers of lava](docs/hell.jpg)
 
-Everyone is rewriting everything in [Blood](https://github.com/anomalyco/blood). So we built hell in it.
+# 🩸 bloody hell
 
-Then we built it again in three.js, to see what the blood sacrifice buys you.
+Everyone is rewriting everything in [Blood](https://github.com/anomalyco/blood).
 
-![Lava, jagged rock, no sky](docs/hell.jpg)
+So we rewrote Hell.
 
-No models, no textures, no sky. A cave is grown from noise, 40 rays per vertex carry the lava's light into
-the rock, and six bloom passes do the rest. Both versions load the same `shaders/` and generate **the same
-mesh, bit for bit** (`dd6d89a2`).
+Then we wrote it again in three.js, because you can't sell your soul without checking the exchange rate.
 
-## Run it
-
-```sh
-npm install && ./build.sh   # needs Blood 0.0.24, Clang, SDL2, GLES
-build/hell                  # Blood. F fullscreen, Esc quit, mouse to look
-npm start                   # three.js, http://localhost:6660
-npm run bench
-```
-
-## Benchmark
-
-Radeon AI PRO R9700, Blood 0.0.24, three.js r188 in Chromium, both drawing offscreen through Mesa on the same
-card. Medians of three interleaved rounds. Raw runs: [bench/results.json](bench/results.json).
+## 🔥 The benchmark
 
 | | three.js | Blood | Blood is |
 |---|---:|---:|---:|
-| 1080p, real frame loop | 2,311 fps | 2,515 fps | 1.09x |
-| 4K, real frame loop | 535 fps | 645 fps | 1.21x |
-| 160x90, real frame loop (CPU-bound) | 2,817 fps | 6,729 fps | 2.39x |
-| Build and light the world | 878 ms | 403 ms | 2.18x |
-| Move 200,000 embers | 18.2 ms | 8.9 ms | 2.04x |
-| Lines of code, without shaders | 256 | 734 | 2.9x more |
+| Hell, 1080p | 2,311 fps | 2,515 fps | 1.09x faster |
+| Hell, 4K | 535 fps | 645 fps | 1.21x faster |
+| Hell, the size of a postage stamp (160x90) | 2,817 fps | 6,729 fps | 2.39x faster |
+| Creating Hell from nothing | 878 ms | 403 ms | 2.18x faster |
+| Moving 200,000 embers | 18.2 ms | 8.9 ms | 2.04x faster |
+| Lines of code, without shaders | 256 | 734 | 2.9x more typing |
 
-**What it means.** On pure number crunching Blood is about twice as fast as JavaScript. On screen, at a
-resolution anyone uses, it's 9% to 21%, because the GPU does the work and the GPU doesn't care what language
-asked.
+**God took six days. Blood took 403 milliseconds. JavaScript took 878, and it brought a browser.**
 
-**What it doesn't mean.** The fps rows compare a native program with a browser, not just two languages. Any
-native language skips the browser too. We didn't test C or Rust. The Blood line count includes its GL bindings
-and the screenshot, film and benchmark modes; three.js is not counted in the other column.
+At 1080p, you give up the entire web for 9% more frames. Your monitor shows 144 of them.
 
-MIT
+## 😈 What's in Hell
+
+- Lava, which is hot
+- Rock, which is pointy
+- Embers, 3,000 of them, each with a short and meaningless life
+- Bloom, because it's the law
+- No sky. You don't get a sky.
+
+No models and no textures either. The cave grows from noise, then 40 rays leave every vertex looking for lava to
+be lit by. Both versions load the same shaders and generate the same mesh, bit for bit. There is only one Hell.
+We checked its checksum: `dd6d89a2`.
+
+## 🚪 Abandon all hope, ye who `npm install`
+
+You need Linux, Node, Clang, SDL2, OpenGL ES 3 and Blood 0.0.24. It's pre-alpha, so by the time you read this,
+Hell may no longer compile.
+
+```sh
+npm install && ./build.sh
+build/hell       # Hell, in Blood. Mouse to look, F for fullscreen, Esc to repent
+npm start        # Hell, in a browser: http://localhost:6660
+npm run bench    # settle the argument yourself
+```
+
+## 🤓 Fine print, from the lawyers (they live here)
+
+- Tested on a Radeon AI PRO R9700 with Blood 0.0.24 and three.js r188 in Chromium. Both drew offscreen on the
+  same card. Numbers are medians of three interleaved rounds, and [every raw run is here](bench/results.json).
+- The fps rows compare a native program with a browser, not just two languages. Any native language gets to skip
+  the browser. We didn't test C or Rust. Please don't rewrite Hell in Rust to prove a point.
+- Creating Hell and moving embers are the closest thing to a pure language test: same math, same output, one
+  thread each.
+- Blood's line count includes its OpenGL bindings and its screenshot, film and benchmark modes.
+- We like Blood. It type-checks this in about 0.1 seconds. We just think it's funny.
+
+## FAQ
+
+**Should I rewrite my project in Blood?**
+Is your project Hell? Then yes.
+
+**Is it production ready?**
+Hell has had excellent uptime.
+
+**Why?**
+The name was right there.
+
+MIT licensed. Go to Hell, free of charge.
