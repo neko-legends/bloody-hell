@@ -1,0 +1,31 @@
+/// The same generator as WebAssembly, for bench/wasm.html. Also the native half of that benchmark.
+namespace hell.wasm
+
+/// Build the world and return its checksum.
+priv fn world() -> u32 {
+    let w = hell.build()
+    hell.digest_u32(hell.digest_f32(0x811c9dc5, w.verts), w.index)
+}
+/// Move `count` embers for `steps` frames and return their checksum.
+priv fn embers(count: u32, steps: u32) -> u32 {
+    let e = Vec.filled<f32>(count.to_u64() * 4, 0.0)
+    for i in 0..steps.to_i64() { hell.embers(mut e, 1.0 / 60.0, i.to_f64() / 60.0, i.to_f64() / 10.0, i) }
+    hell.digest_f32(0x811c9dc5, e)
+}
+@export("hell_world") pub fn export_world() -> u32 { world() }
+@export("hell_embers") pub fn export_embers(count: u32, steps: u32) -> u32 { embers(count, steps) }
+/// Keeps both exports alive in the cdylib.
+@export("hell_root")
+pub fn root(which: u32) -> u32 { if which == 0 { world() } else { embers(1, which) } }
+
+fn ms(from: u64) -> f64 { (std.perf.now_ns() - from).to_f64() / 1000000.0 }
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for _ in 0..5u64 {
+        let t = std.perf.now_ns()
+        let mesh = world()
+        let a = ms(t)
+        t = std.perf.now_ns()
+        let sum = embers(200000, 60)
+        std.sys.Stdio.write_out("{\"world\":${a},\"embers\":${ms(t) / 60.0},\"mesh\":${mesh},\"emberSum\":${sum}}\n")?
+    }
+}

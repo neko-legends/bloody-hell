@@ -5,7 +5,8 @@
   "scripts": {
     "build": "esbuild web/main.js --bundle --minify --format=esm --loader:.glsl=text --loader:.vert=text --loader:.frag=text --outfile=dist/hell.min.js && cp web/index.html dist/",
     "start": "npm run build && python3 -m http.server -d dist 6660",
-    "bench": "node bench/run.mjs"
+    "bench": "node bench/run.mjs",
+    "bench:langs": "node bench/langs.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

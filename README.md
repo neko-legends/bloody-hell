@@ -23,6 +23,48 @@ Then we wrote it again in three.js, because you can't sell your soul without che
 
 At 1080p, you give up the entire web for 9% more frames. Your monitor shows 144 of them.
 
+## 🧪 Then we did the real test
+
+That table compares a native app with a browser, which is a bit like racing a motorbike against a bus and
+crediting the paint. So we took only the math, rewrote it in Rust as well (sorry), and ran every combination.
+All five build the same Hell, checksum and all.
+
+| | Create Hell, first try | Create Hell, warmed up | Move 200,000 embers | vs JavaScript |
+|---|---:|---:|---:|---|
+| JavaScript, in Chromium | 735 ms | 719 ms | 19.2 ms | |
+| Blood WebAssembly, in Chromium | 876 ms | 617 ms | 9.4 ms | 1.2x and 2.0x |
+| Rust WebAssembly, in Chromium | 725 ms | 471 ms | 8.8 ms | 1.5x and 2.2x |
+| Blood, native | 425 ms | 399 ms | 9.0 ms | 1.8x and 2.1x |
+| Rust, native | 438 ms | 430 ms | 6.8 ms | 1.7x and 2.8x |
+
+**What we learned:**
+
+1. **It isn't the Blood. It's the compiling.** Native Rust and native Blood split the two tests, one win each.
+2. **You can have most of it without leaving the browser.** Moving embers got 2x faster in WebAssembly, close to
+   native Blood.
+3. **WebAssembly isn't free speed.** Creating Hell only sped up 1.2x to 1.5x once warm. On the first try, which is
+   the one your visitors get, Rust tied with JavaScript and Blood lost to it.
+4. **JavaScript is annoyingly good.** Our first version took about 1,000 ms. Ten minutes of tidying the hot loops
+   took it to about 700, before anyone rewrote anything.
+
+## 🧭 So what should you do?
+
+This is what we decided for our own three.js engine. Your Hell may vary.
+
+| If your problem is... | Do this |
+|---|---|
+| Low fps, and the GPU is busy | Fix shaders, overdraw and resolution. No language will save you. |
+| A slow loop you haven't profiled | Profile it. Then tidy the JavaScript. It's the cheapest win here. |
+| Thousands of things moving every frame (particles, crowds, physics) | Move that one loop to WebAssembly. This is where we saw 2x. |
+| Slow loading or world building | Save the result or move it to a worker first. WebAssembly helped less than we hoped. |
+| You need every last drop, and no browser | Go native, in whichever language your team can debug at 3 a.m. |
+| You want to rewrite it all because of a post you saw | Lie down until it passes. |
+
+**Our verdict:** we're staying on three.js. At 1080p, Blood saved us 0.04 ms per frame, and a 60 fps game has 16.7
+to spend. If one loop ever hurts, we'll move that loop to WebAssembly, and we'd pick Rust for it today: it was as
+fast or faster there, and it's not pre-alpha. Blood is fun and quick to compile, so we'll look again when it
+settles down.
+
 ## 😈 What's in Hell
 
 - Lava, which is hot
@@ -46,16 +88,24 @@ npm install && ./build.sh
 build/hell       # Hell, in Blood. Mouse to look, F for fullscreen, Esc to repent
 npm start        # Hell, in a browser: http://localhost:6660
 npm run bench    # settle the argument yourself
+
+./build.sh langs && npm run bench:langs    # the real test; also needs Rust and wasm-ld
 ```
 
 ## 🤓 Fine print, from the lawyers (they live here)
 
 - Tested on a Radeon AI PRO R9700 with Blood 0.0.24 and three.js r188 in Chromium. Both drew offscreen on the
   same card. Numbers are medians of three interleaved rounds, and [every raw run is here](bench/results.json).
-- The fps rows compare a native program with a browser, not just two languages. Any native language gets to skip
-  the browser. We didn't test C or Rust. Please don't rewrite Hell in Rust to prove a point.
-- Creating Hell and moving embers are the closest thing to a pure language test: same math, same output, one
-  thread each.
+- The fps rows compare a native program with a browser, not just two languages. We only drew Hell in Blood and
+  three.js, so we can't say how fast Rust would draw it.
+- We don't know why 4K is 21% faster. Same shaders, same card. We suspect the browser's graphics layer, tried to
+  prove it, and failed.
+- In the first table, JavaScript's math ran in Node. In the second it ran in Chromium, which was quicker.
+- The real test is one thread each, medians of five interleaved rounds, on a machine that was busy with other
+  things. Treat small gaps as ties. [Raw runs](bench/langs.json).
+- Rust and Blood both target x86-64-v3 with full optimisation. Blood keeps its overflow checks on, and Rust's
+  release build doesn't.
+- It's one workload: noise, voxels and rays. Yours is different, so measure yours.
 - Blood's line count includes its OpenGL bindings and its screenshot, film and benchmark modes.
 - We like Blood. It type-checks this in about 0.1 seconds. We just think it's funny.
 
